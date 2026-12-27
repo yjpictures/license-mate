@@ -132,6 +132,8 @@ The interactive documentation for all the REST API calls can be seen if you open
 
 `License Mate` uses [`HTTP Basic Auth`](https://datatracker.ietf.org/doc/html/rfc7617) for authentication purposes.
 
+Licenses are hardware-bound: `POST /api/v1/validate` requires the license `_id` along with the machine identity field(s) in `VALIDATE_MACHINE_FIELDS` (default `machine-sn`) in a JSON payload. All invalid validation attempts return the same `404 {"message": "License is not valid"}` response to prevent license enumeration. Clients using the previous `GET /api/v1/validate?_id=...` or expecting a `202` expired response will need to update.
+
 Route `/ui` after the server URL will allow users to open Admin section, where admins can manage the licenses through the web browser.
 
 

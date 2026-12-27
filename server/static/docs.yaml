@@ -61,36 +61,30 @@ paths:
           description: Loaded the documentation webpage
           
   /api/v1/validate:
-    get:
+    post:
       security:
         - BasicAuthentication: []
       tags:
         - client
       summary: Checks and provides details for an existing license
-      description: This can be used to validate a license from the database
-      parameters:
-        - in: query
-          name: _id
-          required: true
-          schema:
-            type: string
-            example: 'f12a10dac17d920d53676c8f06beabcc'
-          description: Provide with the license ID to get details from the database
+      description: |-
+        This can be used to validate a license from the database. The payload must include the license ID and the machine identity field(s) configured in `VALIDATE_MACHINE_FIELDS` (default: `machine-sn`), which are compared against the stored license.
+        Every invalid request returns the same response to prevent license and machine enumeration.
+      requestBody:
+        $ref: '#/components/requestBodies/ValidatePayload'
       responses:
         '200':
-          description: Found the license in the database and license is valid
+          description: Found the license in the database, machine identity matches, and license is valid
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ValidateResponseValid'
-        '202':
-          description: Found the license in the database and license is expired
+        '404':
+          description: License is not valid (unknown ID, mismatched or missing machine identity, expired license, or invalid/missing JSON payload)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidateResponseExpired'
-        '404':
-          description: Unable to find a license with _id
+                $ref: '#/components/schemas/ValidateResponseInvalid'
           
   /api/v1/create:
     post:
@@ -269,14 +263,12 @@ components:
           example: "License is valid"
         license-details:
           $ref: '#/components/schemas/LicenseDetails'
-    ValidateResponseExpired:
+    ValidateResponseInvalid:
       type: object
       properties:
         message:
           type: string
-          example: "License is expired"
-        license-details:
-          $ref: '#/components/schemas/LicenseDetails'
+          example: "License is not valid"
     GetAllResponse:
       type: object
       properties:
@@ -348,6 +340,18 @@ components:
         machine-sn:
           type: number
           example: 91080384
+    ValidatePayload:
+      required:
+        - _id
+        - machine-sn
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 'f12a10dac17d920d53676c8f06beabcc'
+        machine-sn:
+          type: string
+          example: '91080384'
     RenewPayload:
       required:
         - _id
@@ -382,6 +386,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/CreatePayload'
+    ValidatePayload:
+      description: "Provide the license ID and the machine identity field(s) configured in VALIDATE_MACHINE_FIELDS (default: machine-sn)"
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidatePayload'
     RenewPayload:
       description: Provide a payload with the length (in days) of license you want to renew starting from today and the license ID
       required: true

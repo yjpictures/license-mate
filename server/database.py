@@ -11,6 +11,9 @@ def lenCheck(value):
 	except ValueError:
 		raise Exception('License length\'s value (%s) is not a number' % value)
 
+class InvalidLicenseError(Exception):
+	pass
+
 class MongoDB:
 
 	def __init__(self):
@@ -24,6 +27,11 @@ class MongoDB:
 			self.clientPWD = os.environ['CLIENT_PWD']
 			self.required_create = [word.strip() for word in filter(None, os.environ['REQUIRED_CREATE'].split(','))]
 			self.unique = [word.strip() for word in filter(None, os.environ['UNIQUE_VALIDATE'].split(','))]
+			validateFieldsEnv = os.getenv('VALIDATE_MACHINE_FIELDS')
+			if validateFieldsEnv is None:
+				self.validate_fields = ['machine-sn'] if 'machine-sn' in self.required_create else []
+			else:
+				self.validate_fields = [word.strip() for word in filter(None, validateFieldsEnv.split(','))]
 		except KeyError as e:
 			raise Exception('Cannot find %s in .env file' % e)
 		except ValueError as e:
@@ -34,6 +42,8 @@ class MongoDB:
 			raise Exception('Improper MONGODB_URI - Should start with "mongodb+srv://" for cloud and "mongodb://" for local')
 		if not (set(self.unique) <= set(self.required_create)):
 			raise Exception('"UNIQUE_VALIDATE" is not a subset of "REQUIRED_CREATE" environment variable')
+		if not (set(self.validate_fields) <= set(self.required_create)):
+			raise Exception('"VALIDATE_MACHINE_FIELDS" is not a subset of "REQUIRED_CREATE" environment variable')
 		
 	def connect(self):
 		myclient = pymongo.MongoClient(self.uri, server_api=ServerApi('1'))
@@ -78,6 +88,22 @@ class MongoDB:
 				raise Exception('Unable to find a license with _id %s' % requestDict['_id'])
 		else:
 			raise Exception('Missing "_id" parameter in the query')
+
+	def validate(self, requestDict: dict):
+		required_validate = ['_id'] + self.validate_fields
+		if not isinstance(requestDict, dict) or not all(name in requestDict for name in required_validate):
+			raise InvalidLicenseError()
+		check = list(self.myCollection.find({'_id': requestDict['_id']}))
+		if len(check) != 1:
+			raise InvalidLicenseError()
+		license = check[0]
+		for key in self.validate_fields:
+			if str(license.get(key, '')).strip() != str(requestDict[key]).strip():
+				raise InvalidLicenseError()
+		today = date.today()
+		if not (date.fromisoformat(license['created']) <= today <= date.fromisoformat(license['expiry'])):
+			raise InvalidLicenseError()
+		return license
 		
 	def renew(self, requestDict: dict):
 		required_validate = ['_id', 'length']
