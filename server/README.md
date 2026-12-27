@@ -83,7 +83,18 @@ REQUIRED_CREATE=name, email, company, product, machine-node, machine-sn
 # These fields SHOULD be in the 'REQUIRED_CREATE' and should match the case
 UNIQUE_VALIDATE=email, machine-node, machine-sn
 # -------------------------
+# These are the fields that must match the stored license when /api/v1/validate is called
+# Must be a subset of 'REQUIRED_CREATE' and match the case
+# default: machine-sn (if present in 'REQUIRED_CREATE', otherwise no machine fields are enforced)
+VALIDATE_MACHINE_FIELDS=machine-sn
+# -------------------------
 ```
+
+# License validation
+
+`POST /api/v1/validate` requires a JSON payload containing `_id` and every field listed in `VALIDATE_MACHINE_FIELDS`. Comparison ignores surrounding whitespace and treats numeric and string values equally. A license is only valid when the ID exists, all machine identity fields match, and today falls between `created` and `expiry`.
+
+Any invalid request (unknown ID, mismatched or missing machine identity, expired license, or missing/malformed JSON) returns the same `404 {"message": "License is not valid"}` response so that IDs and machine bindings cannot be enumerated. Note: this replaces the previous `GET /api/v1/validate?_id=...` and its `202` expired response.
 
 # Production
 

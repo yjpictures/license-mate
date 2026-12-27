@@ -3,7 +3,6 @@ from flask_cors import CORS
 from flask_httpauth import HTTPBasicAuth
 from werkzeug.security import generate_password_hash, check_password_hash
 from database import MongoDB
-from datetime import date
 import os
 
 dB = MongoDB()
@@ -98,7 +97,7 @@ def delete():
 	except Exception as e:
 		return {'message': str(e)}, 404
 
-@app.route("/api/v1/validate", methods=['GET'])
+@app.route("/api/v1/validate", methods=['POST'])
 @auth.login_required
 def validate():
 	"""
@@ -106,13 +105,10 @@ def validate():
 	Authorized access: 'client', 'manager', 'admin'
 	"""
 	try:
-		response = dB.fetch(request.args.to_dict())
-		if date.fromisoformat(response['created']) <= date.today() <= date.fromisoformat(response['expiry']):
-			return {'message': 'License is valid', 'license-details': response}, 200
-		else:
-			return {'message': 'License is expired', 'license-details': response}, 202
-	except Exception as e:
-		return {'message': str(e)}, 404
+		response = dB.validate(request.get_json(silent=True))
+		return {'message': 'License is valid', 'license-details': response}, 200
+	except Exception:
+		return {'message': 'License is not valid'}, 404
 	
 @app.route("/api/v1/get-all", methods=['GET'])
 @auth.login_required(role=['admin'])
